@@ -5,8 +5,8 @@ Last updated: 2026-12-16 · live version **v88**
 ## 1. What it is
 A pixel-art tower defense game for phones, built as a single web page.
 
-- **Play:** https://grokc444.github.io/pixel-guardians/
-- **Repo:** https://github.com/grokc444/pixel-guardians (branch `main`, hosted with GitHub Pages)
+- **Play:** https://aastro444.github.io/pixel-guardians/
+- **Repo:** https://github.com/aastro444/pixel-guardians (branch `main`, hosted with GitHub Pages)
 - **Owner:** B (Joe). He plays and tests on an iPhone (Safari, sometimes saved to the home screen) and shares the game with a WeChat group of playtesters.
 
 ## 2. Files
