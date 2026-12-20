@@ -468,7 +468,7 @@ button:disabled{opacity:.55;cursor:default}
       <div class="card hub" id="menu">
         <div class="titleScene">
           <canvas id="valley" width="192" height="52" aria-hidden="true"></canvas>
-          <h2>Pixel<br> Guardians <span>v107</span></h2>
+          <h2>Pixel<br> Guardians <span>v108</span></h2>
         </div>
         <button class="pri cont" id="cont" hidden></button>
         <div class="row svrow"><button id="msave">Save code</button><button id="mload">Load code</button></div>
@@ -4961,113 +4961,117 @@ function heroPose(h,d){
   if(hover)lift+=5+3*Math.sin(time*3);
   if(!motion){lift=advance=0;stride=0;if(mode==='idle')fr=0}
   const x=foot.x+Math.round(advance*.5*face);
-  // Lean back when firing steeply so the hands and barrel clear the face.
-  let lean=0;
-  if(firing){
-    const u=Math.max(0,foot.y-21-(TOP+h.sy)*2);
-    const slope=u/Math.max(1,Math.hypot(u,h.sx*2-x));
-    lean=-face*Math.round(7*slope**4);
-  }
   const y=Math.max(Math.round(d.fh*heroScale)+heroHeadroom(h),foot.y-Math.round(.5*lift));
   const jump=motion&&h.joinedAt!==undefined?
     Math.round(16*Math.sin(Math.min(1,(time-h.joinedAt)/.55)*Math.PI)):0;
   const pose={sh:d,mode,fr,face,age,sp,x,y,foot,stride,jump,sourceX:x+face*2,sourceY:y-40};
   if(firing){
-    pose.lean=lean;
-    pose.aim=commandoAim({...pose,x:x+lean,y:y-jump},h);
+    pose.aim=commandoAim(pose,h);
     pose.sourceX=pose.aim.muzzleX;
     pose.sourceY=pose.aim.muzzleY;
   }
   return pose;
 }
-// Use the same hero canvas coordinates for the hands, sights and shot.
-// A high target moves the stock out to the shoulder to keep the visor clear.
+// Aim in the plane of the character. Steep shots are foreshortened in
+// this side view. Keep the butt on the shoulder and both paws on the gun.
 function commandoAim(p,h){
-  const ty=Math.round((TOP+h.sy)*2);
-  const target=Math.round(h.sx*2);
-  const dx=target-p.x,dy=ty-(p.y-21);
-  const high=Math.max(0,-dy/Math.max(1,Math.hypot(dx,dy)));
-  // When the enemy is directly overhead, aim on the visible side of its
-  // sprite. Offset only the drawing, never the target or the hero's tile.
-  const edge=Math.max(0,Math.min(8,21-dx*p.face));
-  const tx=target+p.face*Math.round(edge*high**3);
-  const gripX=p.x+p.face*Math.round(4+10*high**3),gripY=p.y-21;
-  const distance=Math.hypot(tx-gripX,ty-gripY);
-  const ux=distance?(tx-gripX)/distance:p.face,uy=distance?(ty-gripY)/distance:0;
-  const kick=reducedMotion.matches?0:Math.max(0,1-p.age/.105)**2*3;
-  const length=Math.min(22,Math.max(9,distance-2))-kick;
-  return {tx,ty,ux,uy,kick,length,distance,
-    x:gripX-ux*kick,y:gripY-uy*kick,
-    muzzleX:gripX+ux*length,muzzleY:gripY+uy*length};
+  const tx=Math.round(h.sx*2),ty=Math.round((TOP+h.sy)*2);
+  const lift=p.y-p.jump-24;
+  const across=(tx-p.x)*p.face;
+  const slope=(ty-lift)/Math.max(12,across+6);
+  const lower=reducedMotion.matches?0:Math.min(1,Math.max(0,(p.age-.16)/.16));
+  const angle=Math.max(-.44,Math.min(.44,Math.atan(slope)));
+  const pitch=Math.round((angle*(1-lower)+.29*lower)*16)/16;
+  const ux=p.face*Math.cos(pitch),uy=Math.sin(pitch);
+  const kick=reducedMotion.matches?0:2*Math.max(0,1-p.age/.095)**2;
+  // The near shoulder stays inside the vest as the gun rises. A short
+  // recoil moves both grips and the flash by the same amount.
+  const x=p.x-p.face*6-ux*kick;
+  const y=lift+Math.round(3*lower-uy*7)-uy*kick;
+  const length=40;
+  const muzzleX=x+ux*length,muzzleY=y+uy*length;
+  return {x,y,tx,ty,ux,uy,length,muzzleX,muzzleY};
 }
+
 function paintCommando(g,p){
   const a=p.aim;
-  // Face left in sprite space. drawCatUnit mirrors the complete pose.
-  const x=(a.x-p.x)*-p.face,y=a.y-p.y,dx=-p.face*a.ux,dy=a.uy;
-  const len=a.length+a.kick;
+  // Work in left-facing local pixels. The hero layer mirrors the unit.
+  const x=(a.x-p.x)*-p.face,y=a.y-(p.y-p.jump);
+  const dx=-p.face*a.ux,dy=a.uy;
   const X=(u,v=0)=>x+dx*u+dy*v,Y=(u,v=0)=>y+dy*u-dx*v;
-  const ink='#101018',metal='#556078',steel='#a5b4c6';
-  const {rect,oval}=spritePen(g);
-  const segment=(c,x1,y1,x2,y2,w)=>{
-    const o=(w-1)>>1;
-    ALN(g,c,x1-o,y1-o,x2-o,y2-o,w);
+  const {rect,oval}=spritePen(g),edge='#11101a';
+  const arm=(c,x1,y1,x2,y2,w)=>{
+    const off=(w-1)/2;
+    ALN(g,c,x1-off,y1-off,x2-off,y2-off,w);
   };
-  const rail=(c,l,r,v,w)=>segment(c,X(l,v),Y(l,v),X(r,v),Y(r,v),w);
-  const support=Math.min(9,len*.45);
-  // Keep the elbows near the vest, even on a straight-up shot.
-  function arm(sx,u,v){
-    const px=X(u,v),py=Y(u,v);
-    const far=sx<0;
-    const ex=far?-12:6,ey=far?Math.min(-16,py+6):-15;
-    const base=far?-7:6;
-    segment(ink,base,-29,sx,-25,8);
-    segment(ink,sx,-25,ex,ey,9);
-    segment(ink,ex,ey,px,py,7);
-    segment('#383840',base,-29,sx,-25,5);
-    segment('#44444b',sx,-25,ex,ey,5);
-    segment('#373740',ex,ey,px,py,5);
-    segment('#63636c',ex,ey-2,ex*.6+px*.4,ey*.6+py*.4-2,1);
-    rect('#17171d',sx-4,-28,9,6);
-    rect('#4d4d56',sx-3,-27,7,3);
-    rect('#74747c',sx-3,-27,5,1);
-    rect(far?'#f0185b':'#262630',sx-2,-26,far?3:2,2);
-    const cx=px+(ex-px)*.21,cy=py+(ey-py)*.21;
-    oval(ink,cx,cy,4,3);
-    oval('#494953',cx,cy,2,2);
+  const front={x:X(21,3),y:Y(21,3)},rear={x:X(10,4),y:Y(10,4)};
+  // The off hand reaches under the wood fore-end. The trigger elbow
+  // stays tucked by the vest instead of stretching across the body.
+  function sleeve(shoulder,elbow,hand,patch){
+    const ey=Math.min(-12,hand.y+5);
+    arm(edge,shoulder*.72,-29,shoulder,-25,8);
+    arm(edge,shoulder,-25,elbow,ey,9);
+    arm(edge,elbow,ey,hand.x,hand.y,8);
+    arm('#44434b',shoulder*.72,-29,shoulder,-25,5);
+    arm('#35353d',shoulder,-24,elbow,ey,6);
+    arm('#4b4a54',elbow,ey,hand.x,hand.y,5);
+    arm('#686873',elbow,ey-2,(elbow+hand.x)/2,(ey+hand.y)/2-2,1);
+    rect(edge,shoulder-4,-28,9,7);
+    rect('#4b4b53',shoulder-3,-27,7,4);
+    rect('#777782',shoulder-3,-27,5,1);
+    rect(patch?'#ef185a':'#252537',shoulder-2,-26,patch?3:2,2);
+    const cx=hand.x*.7+elbow*.3,cy=hand.y*.7+ey*.3;
+    oval(edge,cx,cy,4,3);
+    oval('#383743',cx,cy,2,2);
   }
-  arm(-12,support,2);arm(9,-2,3);
-  // Walnut stock, magazine, blued receiver and vented barrel.
-  rail(ink,-10,-2,0,6);rail('#95533b',-9,-3,0,3);rail('#ebac63',-9,-4,-1,1);
-  segment(ink,X(3,2),Y(3,2),X(2,7),Y(2,7),5);
-  segment(metal,X(3,2),Y(3,2),X(2,6),Y(2,6),2);
-  rail(ink,3,len-1,0,4);rail(metal,3,len-1,0,2);rail(steel,4,len-1,0,1);
-  rail(ink,len-3,len-1,0,5);rail('#8292a8',len-3,len-1,-1,1);
-  rail(ink,-4,support+2,0,7);rail('#34394d',-3,support+1,0,5);
-  rail(steel,-3,support+1,-2,1);rail('#75839b',0,4,0,1);
-  rail(ink,-2,0,-4,2);rail('#ffc55d',0,2,-1,1);
-  drawPaw(g,'support',X(support,2),Y(support,2));
-  drawPaw(g,'grip',X(-2,3),Y(-2,3));
+  sleeve(-11,-12,front,true);
+  sleeve(11,10,rear,false);
+  // Draw a compact, walnut-stocked carbine in stepped pixel columns.
+  // The lower edge is interrupted by the curved magazine and trigger.
+  // Use a single rise per column so adjacent edges stay joined even
+  // at a diagonal. Draw one pixel for each step of the gun's outline.
+  const part=(c,u,v,w,h)=>{
+    const first=Math.round(X(u)),last=Math.round(X(u+w));
+    g.fillStyle=c;
+    for(let i=first;i>last;i--){
+      const rise=Math.round(y+(i-x)*dy/dx);
+      g.fillRect(i,rise+v,1,h);
+    }
+  };
+  const walnut='#b66336',light='#f6b462',steel='#8fa4bc';
+  part(edge,-1,-2,10,7);part(edge,-2,-2,4,8);
+  part(walnut,1,-1,7,4);part(light,1,-1,7,1);
+  part(edge,14,1,6,8);part(edge,15,7,6,3);
+  part('#55596a',15,3,4,5);part(steel,16,4,1,4);
+  part(edge,24,-2,16,5);part('#495368',25,-1,14,3);
+  part(steel,25,-1,14,1);part(edge,36,-3,4,7);
+  part('#76839b',37,-2,2,4);part(edge,34,-5,2,4);
+  part(edge,7,-4,16,9);part(edge,20,-3,10,7);
+  part('#404555',8,-3,14,5);part(steel,8,-3,14,1);
+  part('#e4b65f',11,-1,4,1);part(edge,9,-5,3,2);
+  part(walnut,20,-2,9,4);part(light,21,-2,8,1);
+  part(edge,25,-3,2,6);
+  drawPaw(g,'support',front.x,front.y);
+  drawPaw(g,'grip',rear.x,rear.y);
 }
 function paintGunshot(g,a,pr){
-  // At point-blank range the target is inside the sprite. Don't send
-  // a tracer backwards through the gun or across the cat's face.
   const {muzzleX:x,muzzleY:y,tx,ty,ux,uy}=a;
-  const span=a.distance-a.length;
-  if(span<=0)return;
-  if(span>3){
-    const t=Math.max(0,pr*1.35-.45),u=Math.min(1,.25+1.3*pr);
-    ALN(g,'#e48127',x+(tx-x)*t,y+(ty-y)*t,x+(tx-x)*u,y+(ty-y)*u,2);
-    ALN(g,'#fff6b3',x+(tx-x)*t,y+(ty-y)*t,x+(tx-x)*u,y+(ty-y)*u);
+  const dx=tx-x,dy=ty-y;
+  const forward=dx*ux+dy*uy,side=Math.abs(dx*uy-dy*ux);
+  // Use a short muzzle flash and a point of impact for shots in depth.
+  // Never draw a bent or backwards tracer over the character.
+  if(forward>5&&side<forward*.28){
+    const t=Math.max(0,pr*1.4-.52),u=Math.min(1,.25+1.35*pr);
+    ALN(g,'#d87626',x+dx*t,y+dy*t,x+dx*u,y+dy*u,2);
+    ALN(g,'#fff6b3',x+dx*t,y+dy*t,x+dx*u,y+dy*u);
   }
-  if(pr<.65){
-    const len=Math.min(reducedMotion.matches?3:9-pr*8,Math.max(2,span));
-    for(const side of [-1,1]){
-      ALN(g,'#ff9532',x,y,x+ux*len*.5-uy*side*3,y+uy*len*.5+ux*side*3,2);
-    }
-    ALN(g,'#ffda50',x-1,y-1,x-1+ux*len,y-1+uy*len,3);
-    ALN(g,'#fffde2',x,y,x+ux*len*.7,y+uy*len*.7);
+  if(pr<.62){
+    const len=reducedMotion.matches?3:9-pr*9;
+    for(const s of [-1,1])ALN(g,'#ff872d',x,y,x+ux*len*.45-uy*s*3,y+uy*len*.45+ux*s*3,2);
+    ALN(g,'#ffdf50',x-1,y-1,x-1+ux*len,y-1+uy*len,3);
+    ALN(g,'#fffde2',x,y,x+ux*len*.8,y+uy*len*.8);
   }
-  if(span>3&&pr>.28)hStar(tx,ty,'#ffdb71');
+  if(pr>.25&&Math.hypot(dx,dy)>6)hStar(tx,ty,'#ffdb71');
 }
 
 function paintCat(g,p){
@@ -5081,14 +5085,10 @@ function paintCat(g,p){
   if(p.aim){
     // Retain the approved head, vest and boots. The aiming arms replace
     // only the two hanging sleeves, including while using Airstrike.
-    const offset=-2*p.lean*p.face;
-    g.drawImage(img,src,0,168,88,-84+offset,-151,168,88);
-    g.drawImage(img,src+66,88,36,35,-18+Math.round(offset*.5),-63,36,35);
+    g.drawImage(img,src,0,168,88,-84,-151,168,88);
+    g.drawImage(img,src+66,88,36,35,-18,-63,36,35);
     g.drawImage(img,src,123,168,7,-84,-28,168,7);
-    g.save();g.scale(2,2);
-    g.translate(offset/2,0);
-    paintCommando(g,{...p,x:p.x+p.lean,y:p.y-p.jump});
-    g.restore();
+    g.save();g.scale(2,2);paintCommando(g,p);g.restore();
     if(!p.stride){
       g.drawImage(img,src,130,168,26,-84,-21,168,26);
       return;
