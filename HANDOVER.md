@@ -1,6 +1,6 @@
 # Pixel Guardians: developer handover
 
-Last updated: 2026-12-21 · live version **v109**
+Last updated: 2026-12-21 · live version **v110**
 
 Line numbers and counts below are from v88 and have moved. Search by name instead.
 

@@ -478,7 +478,7 @@ button:disabled{opacity:.55;cursor:default}
       <div class="card hub" id="menu">
         <div class="titleScene">
           <canvas id="valley" width="192" height="52" aria-hidden="true"></canvas>
-          <h2>Pixel<br> Guardians <span>v109</span></h2>
+          <h2>Pixel<br> Guardians <span>v110</span></h2>
         </div>
         <button class="pri cont" id="cont" hidden></button>
         <div class="row svrow"><button id="msave">Save code</button><button id="mload">Load code</button></div>
@@ -4336,6 +4336,18 @@ window.PK_start=()=>{
   }catch(_){}
   if(!started&&MU.title)musicStart();
 };
+// iPhones freeze Web Audio after a call, a lock or an app switch, and only a
+// tap may wake it. A frozen context can still report 'running', so watch its clock.
+let wakeClock=-1,wakeAt=0;
+function wakeAudio(){
+  const c=MU.ctx;if(!c)return;
+  const now=performance.now(),stuck=c.state==='running'&&now-wakeAt>400&&c.currentTime===wakeClock;
+  wakeClock=c.currentTime;wakeAt=now;
+  if(stuck)c.suspend().then(()=>c.resume()).catch(()=>{});
+  else if(c.state!=='running')c.resume().catch(()=>{});
+  if(MU.on&&!MU.run&&(started?!S.paused&&!S.over&&!S.won:MU.title))musicStart();
+}
+for(const type of ['touchend','click'])addEventListener(type,wakeAudio,{capture:true,passive:true});
 function openingTheme(){
   musicSelect('opening');
   if(!MU.on||document.hidden)return;
