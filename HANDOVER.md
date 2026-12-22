@@ -1,6 +1,8 @@
 # Pixel Guardians: developer handover
 
-Last updated: 2026-12-16 · live version **v88**
+Last updated: 2026-12-21 · live version **v109**
+
+Line numbers and counts below are from v88 and have moved. Search by name instead.
 
 ## 1. What it is
 A pixel-art tower defense game for phones, built as a single web page.
@@ -81,6 +83,14 @@ A pixel-art tower defense game for phones, built as a single web page.
 ## 6. Balance notes
 - **Enemy health per wave:** `S.hpm` grows 13.5% per wave up to the map's goal, then 6% per wave in Endless. On top of that, a per-map increase `hpRamp` (by default Easy .03, Normal .05, Hard .065, Brutal .07 per wave) **only counts up to the goal wave**. It used to keep counting in Endless, and that made wave-80 bosses impossible.
 - **Test bot:** balancing was done with a simple bot that plays the game in a test copy (Playwright). It builds next to the road, upgrades, and picks random perks. Real players do better than it.
+
+### Added in v109
+- **Evolutions:** a level 3 tower evolves into one of two final forms. Table: `EVO` (`m` multiplies stats, `a` adds, `x` names a combat behaviour). Combat code: `evoMul`, `evoHit`, `evoKill`. Saved as `t.ev` (1 or 2). Endless levels 4–5 need an evolution first.
+- **Special waves:** `SPW`, `special(w)`, `specialQueue`. Each map shuffles its own deck. Wave size is set from the total health of the normal wave, so balance holds.
+- **Late-game health:** `LATE` adds health from wave 7 up to the goal wave, by map difficulty. Before this a test bot never lost a life on Normal.
+- **Flawless bonus:** 5 + wave gold when no lives are lost.
+- **Boosts survive a reload:** `restoreBoosts`. Before this, Continue after a page reload lost every boost.
+- **First-time hints:** `coach()`, shown once each in the top strip.
 
 ## 7. B's rules (follow these)
 - He writes short and casual and wants short, direct answers. He tests on his phone and usually just wants the update shipped and a "done".
